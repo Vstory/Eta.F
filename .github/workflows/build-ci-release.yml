@@ -83,7 +83,7 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     env:
       # checkout 内部的 `git init` 会为默认分支名打 hint（那个空仓库随即被覆盖）。环境变量等同
@@ -373,11 +373,10 @@ jobs:
       - name: Verify APK (xposed files + scope + dex entry + identity + version + signature)
         run: |
           set -euo pipefail
-          APKSIGNER="$(command -v apksigner || true)"
-          [ -n "$APKSIGNER" ] || APKSIGNER="$(ls -d "$ANDROID_SDK_ROOT"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)"
-          [ -n "$APKSIGNER" ] || { echo "::error::找不到 apksigner，无法断言签名 —— 拒绝发布"; exit 1; }
-          AAPT2="$(ls -d "$ANDROID_SDK_ROOT"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)"
-          [ -n "$AAPT2" ] || { echo "::error::找不到 aapt2（用于读版本与 debuggable 标志）"; exit 1; }
+          APKSIGNER="$ANDROID_SDK_ROOT/build-tools/${BUILD_TOOLS}/apksigner"
+          AAPT2="$ANDROID_SDK_ROOT/build-tools/${BUILD_TOOLS}/aapt2"
+          [ -x "$APKSIGNER" ] || { echo "::error::找不到 $APKSIGNER，无法断言签名 —— 拒绝发布"; exit 1; }
+          [ -x "$AAPT2" ] || { echo "::error::找不到 $AAPT2（用于读版本与 debuggable 标志）"; exit 1; }
 
           # 每个产物独立跑全套断言。变体从**文件名**反推（命名规则保证含 `_ci-<变体>_`），
           #   不依赖构建期变量 ⇒「名字里写的变体」与「包里实际的变体」必须自洽，否则当场红。
