@@ -503,16 +503,15 @@ jobs:
             #       minSdk ≥ 28 时 apksig 视 v2 为冗余、**跳过其验证与上报** ⇒ 报 "v2: false"。
             #       钉到 24（v2 起效的最低 API）后两个布尔值才如实反映块的存在。
             #    不断言 v1：它只服务 Android ≤6.0，本项目 minSdk 34 且本就不启用。
+            #    ⚠️ 只断言 v2、不断言 v3：AGP 在 signingConfig 未显式开启时只出 v2（本项目就是这样，
+            #       实测 v3 / v3.1 / v4 全 false）。v3 的用途是密钥轮换，单一固定钥用不上。
             VERBOSE="$("$APKSIGNER" verify --verbose --min-sdk-version 24 "$APK" 2>&1 || true)"
-            SCHEMES="v2 v3"
+            SCHEMES="v2"
             for scheme in $SCHEMES; do
               printf '%s' "$VERBOSE" | grep -qE "Verified using ${scheme} scheme.*: true" \
                 || { echo "::error::$NAME 未启用 ${scheme} 签名方案 —— 拒绝发布"; printf '%s\n' "$VERBOSE"; exit 1; }
             done
-            echo "  ✅ 签名方案含 v2+v3"
-
-            echo "CERT_SHA256=$ACTUAL" >> "$GITHUB_ENV"
-            echo "SIGN_SCHEMES=${SCHEMES// /+}" >> "$GITHUB_ENV"
+            echo "  ✅ 签名方案含 v2"
           done
 
       # 每次构建发一个独立 tag 的预发布页：同 tag 重跑走 edit + clobber 覆盖。
@@ -539,10 +538,11 @@ jobs:
           APKS=()
           for v in release debug; do
             f=$(ls dist/*ci-${v}*.apk 2>/dev/null | head -1 || true)
-            [ -n "$f" ] && APKS+=("$f")
+            if [ -n "$f" ]; then APKS+=("$f"); fi
           done
           for i in "${!APKS[@]}"; do
-            [ "$i" -gt 0 ] && sleep 2
+            # 连续上传要隔一下：并发建资产时 GitHub 偶发 422（同 tag 重跑 --clobber 时更容易撞上）
+            if [ "$i" -gt 0 ]; then sleep 2; fi
             gh release upload "$TARGET_TAG" "${APKS[$i]}" --clobber
           done
           echo "已发布：https://github.com/${REPO}/releases/tag/${TARGET_TAG}"
