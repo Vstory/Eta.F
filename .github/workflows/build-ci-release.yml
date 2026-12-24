@@ -408,9 +408,16 @@ jobs:
             # ③ 入口类必须真在 dex 里，且与 java_init.list 写的名字一致。
             #    LSPosed 按 java_init.list 的名字反射加载 ⇒ 名字对不上（或裁剪/改名）时模块
             #    **静默不生效**。release 走了 R8 ⇒ 这条是唯一能拦住「proguard-rules 漏 keep」的地方。
+            #    ⚠️ release 走 R8，项目用 -adaptresourcefilecontents 同步改写 java_init.list（入口类
+            #       允许混淆）⇒ 那里写的是**混淆名**，不能与源码类名比。真正的不变式只有一条：
+            #       java_init.list 里的名字必须在 dex 里存在（否则 LSPosed 反射加载失败）。
+            #       debug 不混淆 ⇒ 名字才该等于源码类名。
             ENTRY="$(unzip -p "$APK" META-INF/xposed/java_init.list | grep -vE '^[[:space:]]*#' | grep -vE '^[[:space:]]*$' | head -1 | tr -d '[:space:]')"
-            [ "$ENTRY" = "$EXPECT_ENTRY" ] \
-              || { echo "::error::$NAME 的入口类不是 ${EXPECT_ENTRY}：'${ENTRY}'"; exit 1; }
+            [ -n "$ENTRY" ] || { echo "::error::$NAME 的 java_init.list 里没有入口类"; exit 1; }
+            if [ "$VAR" = debug ] && [ "$ENTRY" != "$EXPECT_ENTRY" ]; then
+              echo "::error::$NAME 的入口类不是 ${EXPECT_ENTRY}：'${ENTRY}'"
+              exit 1
+            fi
             ENTRY_DESC="L$(printf '%s' "$ENTRY" | tr '.' '/');"
             FOUND=0
             for d in $(unzip -l "$APK" | awk '$4 ~ /^classes[0-9]*\.dex$/ {print $4}'); do
