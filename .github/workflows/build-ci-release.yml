@@ -525,7 +525,12 @@ jobs:
           COMMIT: ${{ steps.info.outputs.commit }}
         run: |
           set -euo pipefail
-          NOTES="**Commit** [\`${SHORT}\`](https://github.com/${REPO}/commit/${COMMIT}) · **Branch** \`${GITHUB_REF_NAME}\` · **Version** ${VER}+ci-<变体>.${SHORT} (versionCode ${CODE}) · **Variants** ${VARIANT_LIST}"
+          VNS=""
+          for v in $VARIANT_LIST; do
+            if [ -n "$VNS" ]; then VNS="${VNS} / "; fi
+            VNS="${VNS}${VER}+ci-${v}.${SHORT}"
+          done
+          NOTES="**Commit** [\`${SHORT}\`](https://github.com/${REPO}/commit/${COMMIT}) · **Branch** \`${GITHUB_REF_NAME}\` · **Version** ${VNS} (versionCode ${CODE}) · **Variants** ${VARIANT_LIST} · **Signing** 固定密钥"
           if gh release view "$TARGET_TAG" >/dev/null 2>&1; then
             echo "tag $TARGET_TAG 已存在 —— 按重跑处理"
             gh release edit "$TARGET_TAG" --notes "$NOTES" --prerelease --latest=false
