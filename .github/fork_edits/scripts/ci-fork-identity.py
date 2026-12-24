@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """CI 专用：把工作区改成 fork 身份，仓库源码一行都不落库。
 
-上游 Mangi-11/Eta 与本仓库逐字一致 ⇒ 显示名、Gradle 产物名前缀、debug 变体的版本名 /
-签名配置只在构建期改写工作区。包名（io.github.mangi.eta）不动，签名用的固定钥由 CI 经
-项目已有的 ETA_RELEASE_* 环境变量传入，也不在这里改。
+上游 Mangi-11/Eta 与本仓库逐字一致 ⇒ 显示名、Gradle 产物名前缀、签名方案只在构建期改写
+工作区。包名（io.github.mangi.eta）不动，签名用的固定钥由 CI 经项目已有的
+ETA_RELEASE_* 环境变量传入，也不在这里改。
 
     python3 .github/fork_edits/scripts/ci-fork-identity.py
     python3 .github/fork_edits/scripts/ci-fork-identity.py --dry-run
@@ -27,18 +27,22 @@ STRINGS = (
     "app/src/main/res/values-b+zh+Hant/strings.xml",
 )
 
-# debug 变体的两处改写合并成一处锚点：
-#   ① 上游 versionNameSuffix 自带 "-debug"，CI 再拼 +ci-debug.<短号> 就成了「两个 debug」
-#      （4.0.2-debug+ci-debug.xxxxxxxx）⇒ 后缀只留 CI 的构建元数据段，变体由 +ci-debug 表明，
-#      两个变体的 versionName 同构（门禁能用同一条断言）。
-#   ② 上游 debug 用 AGP 默认 debug 密钥，与 release 的固定钥不同 ⇒ 两个变体不能互相覆盖安装。
-#      签名配置指向 release（本地没配 release 密钥时 findByName 返回 null，等同原样）。
-DEBUG_OLD = """            // 版本名带构建类型标记，设置页与 APK 文件名据此区分 Debug 包
-            versionNameSuffix = "-debug" + buildMetadataSuffix
-            isMinifyEnabled = false"""
-DEBUG_NEW = """            versionNameSuffix = buildMetadataSuffix
-            signingConfig = signingConfigs.findByName("release")
-            isMinifyEnabled = false"""
+# AGP 默认只启用 v2 签名方案（实测 v3 为 false），而发布门禁要求 v2 + v3 并存 ⇒ 在 release
+#   signingConfig 里显式打开。锚点取整个 create("release") 块：块内字段顺序变了就命中不到。
+SIGNING_OLD = """            create("release") {
+                storeFile = file(requireNotNull(releaseStoreFile))
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }"""
+SIGNING_NEW = """            create("release") {
+                storeFile = file(requireNotNull(releaseStoreFile))
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+                enableV2Signing = true
+                enableV3Signing = true
+            }"""
 
 
 def build_edits(label: str) -> list[tuple[str, str, str, int]]:
@@ -54,7 +58,7 @@ def build_edits(label: str) -> list[tuple[str, str, str, int]]:
         for rel in STRINGS
     ]
     edits += [
-        (GRADLE, DEBUG_OLD, DEBUG_NEW, 1),
+        (GRADLE, SIGNING_OLD, SIGNING_NEW, 1),
         # Gradle 侧产物名（Eta.F-v<版本>+ci-<变体>.<短号>.apk）：留 `Eta` 会让人以为编的是上游包。
         #   发布用的产物名另由 workflow 拼，这里只管构建日志与 outputs 目录里露出的名字。
         (GRADLE, '"Eta-v$it.apk"', f'"{label}-v$it.apk"', 1),
@@ -65,7 +69,7 @@ def build_edits(label: str) -> list[tuple[str, str, str, int]]:
 # 改写完成后必须一处不剩的上游字面量 —— 锚点漂移会让脚本「成功」却没改到。
 FORBIDDEN: dict[str, list[str]] = {
     **{rel: ['<string name="app_name">Eta</string>'] for rel in STRINGS},
-    GRADLE: ['versionNameSuffix = "-debug" + buildMetadataSuffix', '"Eta-v$it.apk"'],
+    GRADLE: ['"Eta-v$it.apk"'],
 }
 
 
