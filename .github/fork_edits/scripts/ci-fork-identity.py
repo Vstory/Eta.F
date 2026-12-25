@@ -44,6 +44,43 @@ SIGNING_NEW = """            create("release") {
                 enableV3Signing = true
             }"""
 
+# 关于页「源代码」条目之后追加 fork 仓库入口。锚点取整条 ArrowPreference：
+#   上游改了 summary 文案或顺序就命中不到，宁可红也别静默少一条。
+ABOUT_SCREEN = "app/src/main/kotlin/io/github/mangi/eta/ui/screens/settings/SettingsScreen.kt"
+FORK_REPO_URL = "https://github.com/Vstory/Eta.F"
+FORK_REPO_HINT = "github.com/Vstory/Eta.F"
+
+ABOUT_OLD = """                ArrowPreference(
+                    title = stringResource(R.string.ui_about_github_star_title),
+                    summary = stringResource(R.string.ui_about_github_star_hint),
+                    onClick = { openUrl("https://github.com/Mangi-11/Eta") },
+                )"""
+ABOUT_NEW = ABOUT_OLD + f"""
+                ArrowPreference(
+                    title = stringResource(R.string.ui_about_fork_repo_title),
+                    summary = stringResource(R.string.ui_about_fork_repo_hint),
+                    onClick = {{ openUrl("{FORK_REPO_URL}") }},
+                )"""
+
+# (strings 文件, 锚点=各语言 star 提示行, fork 条目标题)；summary 是仓库地址，三语同文
+FORK_REPO_STRINGS = (
+    (
+        "app/src/main/res/values/strings.xml",
+        '<string name="ui_about_github_star_hint">If Eta helps you, please star it on GitHub — it means a lot to us</string>',
+        "Fork repository",
+    ),
+    (
+        "app/src/main/res/values-b+zh+Hans/strings.xml",
+        '<string name="ui_about_github_star_hint">如果 Eta 帮到了你，请在 GitHub 点个 Star，这对我们意义重大</string>',
+        "查看 Fork 仓库",
+    ),
+    (
+        "app/src/main/res/values-b+zh+Hant/strings.xml",
+        '<string name="ui_about_github_star_hint">如果 Eta 幫到了你，請在 GitHub 點個 Star，這對我們意義重大</string>',
+        "檢視 Fork 儲存庫",
+    ),
+)
+
 
 def build_edits(label: str) -> list[tuple[str, str, str, int]]:
     """(相对路径, 期望原文, 改写后, 期望命中数)。"""
@@ -62,6 +99,18 @@ def build_edits(label: str) -> list[tuple[str, str, str, int]]:
         # Gradle 侧产物名（Eta.F-v<版本>+ci-<变体>.<短号>.apk）：留 `Eta` 会让人以为编的是上游包。
         #   发布用的产物名另由 workflow 拼，这里只管构建日志与 outputs 目录里露出的名字。
         (GRADLE, '"Eta-v$it.apk"', f'"{label}-v$it.apk"', 1),
+        (ABOUT_SCREEN, ABOUT_OLD, ABOUT_NEW, 1),
+    ]
+    edits += [
+        (
+            rel,
+            star_hint,
+            star_hint
+            + f'\n  <string name="ui_about_fork_repo_title">{title}</string>'
+            + f'\n  <string name="ui_about_fork_repo_hint">{FORK_REPO_HINT}</string>',
+            1,
+        )
+        for rel, star_hint, title in FORK_REPO_STRINGS
     ]
     return edits
 

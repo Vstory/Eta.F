@@ -15,6 +15,8 @@ python3 .github/fork_edits/scripts/ci-fork-identity.py --dry-run  # 只验锚点
 | `app/src/main/res/values{,-b+zh+Hans,-b+zh+Hant}/strings.xml` | `app_name` → `Eta.F`（桌面图标名、manifest 里 application 与 MainActivity 的 `android:label`） |
 | `app/build.gradle.kts` | release 的 `signingConfig` 加 `enableV2Signing` / `enableV3Signing`（AGP 默认只出 v2，发布门禁要求 v2+v3） |
 | `app/build.gradle.kts` | `outputFileName` 的 `Eta-v$it.apk` → `Eta.F-v$it.apk`（Gradle 产物名，发布用的产物名另由 workflow 拼） |
+| `app/src/main/kotlin/io/github/mangi/eta/ui/screens/settings/SettingsScreen.kt` | 关于页「源代码」条目之后追加「查看 Fork 仓库」条目，点击打开 `https://github.com/Vstory/Eta.F` |
+| `app/src/main/res/values{,-b+zh+Hans,-b+zh+Hant}/strings.xml` | 追加 `ui_about_fork_repo_title` / `ui_about_fork_repo_hint`（fork 仓库条目的标题与地址，三语标题各自本地化、提示同文） |
 
 ## 刻意不动
 
