@@ -48,8 +48,9 @@ permissions:
   actions: write    # 读 runs/artifacts 并删掉被取消旧 run 的 artifacts
 
 env:
-  # 版本号来源：versionName / versionCode 是 app/build.gradle.kts 里的字面量（sed 取第一处）
-  VERSION_FILE: app/build.gradle.kts
+  # 版本号来源：上游 v4.0.3 起把 versionName / versionCode 从 app/build.gradle.kts 拆到根目录
+  #   version.properties（versionName=<x.y.z> / versionCode=yyyyMMddNN）
+  VERSION_FILE: version.properties
   JAVA_VERSION: '25'
   # compileSdk 37 + minorApiLevel 2 + ndkVersion（app/build.gradle.kts）
   ANDROID_PLATFORM: android-37.2
@@ -215,8 +216,8 @@ jobs:
           SHORT: ${{ steps.info.outputs.short }}
         run: |
           set -euo pipefail
-          VER="$(sed -nE 's/^[[:space:]]*versionName = "([^"]+)".*/\1/p' "$VERSION_FILE" | head -1)"
-          CODE="$(sed -nE 's/^[[:space:]]*versionCode = ([0-9]+).*/\1/p' "$VERSION_FILE" | head -1)"
+          VER="$(sed -nE 's/^versionName=(.+)$/\1/p' "$VERSION_FILE" | head -1)"
+          CODE="$(sed -nE 's/^versionCode=([0-9]+)$/\1/p' "$VERSION_FILE" | head -1)"
           if [ -z "$VER" ] || [ -z "$CODE" ]; then
             echo "::error::读不到 versionName/versionCode（$VERSION_FILE）"
             exit 1

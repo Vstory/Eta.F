@@ -21,22 +21,20 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 LABEL = "Eta.F"
 
 GRADLE = "app/build.gradle.kts"
-STRINGS = (
-    "app/src/main/res/values/strings.xml",
-    "app/src/main/res/values-b+zh+Hans/strings.xml",
-    "app/src/main/res/values-b+zh+Hant/strings.xml",
-)
+# 上游 v4.0.3 起 app_name 只留在默认 values（带 translatable="false"），zh-Hans / zh-Hant 里删掉了；
+#   debug 变体另有自己的 app_name（"Eta Debug"），fork 只出 release 变体，不碰它。
+STRINGS_DEFAULT = "app/src/main/res/values/strings.xml"
 
 # AGP 默认只启用 v2 签名方案（实测 v3 为 false），而发布门禁要求 v2 + v3 并存 ⇒ 在 release
 #   signingConfig 里显式打开。锚点取整个 create("release") 块：块内字段顺序变了就命中不到。
 SIGNING_OLD = """            create("release") {
-                storeFile = file(requireNotNull(releaseStoreFile))
+                storeFile = resolvedStoreFile
                 storePassword = releaseStorePassword
                 keyAlias = releaseKeyAlias
                 keyPassword = releaseKeyPassword
             }"""
 SIGNING_NEW = """            create("release") {
-                storeFile = file(requireNotNull(releaseStoreFile))
+                storeFile = resolvedStoreFile
                 storePassword = releaseStorePassword
                 keyAlias = releaseKeyAlias
                 keyPassword = releaseKeyPassword
@@ -87,14 +85,11 @@ def build_edits(label: str) -> list[tuple[str, str, str, int]]:
     edits = [
         # 桌面图标名，以及 manifest 里所有引用 app_name 的显示（application 与 MainActivity 的 android:label）
         (
-            rel,
-            '<string name="app_name">Eta</string>',
-            f'<string name="app_name">{label}</string>',
+            STRINGS_DEFAULT,
+            '<string name="app_name" translatable="false">Eta</string>',
+            f'<string name="app_name" translatable="false">{label}</string>',
             1,
-        )
-        for rel in STRINGS
-    ]
-    edits += [
+        ),
         (GRADLE, SIGNING_OLD, SIGNING_NEW, 1),
         # Gradle 侧产物名（Eta.F-v<版本>+ci-<变体>.<短号>.apk）：留 `Eta` 会让人以为编的是上游包。
         #   发布用的产物名另由 workflow 拼，这里只管构建日志与 outputs 目录里露出的名字。
@@ -117,7 +112,7 @@ def build_edits(label: str) -> list[tuple[str, str, str, int]]:
 
 # 改写完成后必须一处不剩的上游字面量 —— 锚点漂移会让脚本「成功」却没改到。
 FORBIDDEN: dict[str, list[str]] = {
-    **{rel: ['<string name="app_name">Eta</string>'] for rel in STRINGS},
+    STRINGS_DEFAULT: ['<string name="app_name" translatable="false">Eta</string>'],
     GRADLE: ['"Eta-v$it.apk"'],
 }
 
